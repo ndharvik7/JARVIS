@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=AI Companion
+Comment=3D Lifelike AI Companion Studio (Pick 3D Avatars, Real-Time Lip-Sync & Voice Chat)
+Exec=/home/dharvik/jetson_companion/launch_companion.sh
+Icon=/home/dharvik/jetson_companion/companion_icon.svg
+Terminal=false
+Categories=Utility;AudioVideo;
+StartupNotify=true
