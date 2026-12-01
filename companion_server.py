@@ -886,32 +886,63 @@ async def handle_generate_model(request: web.Request) -> web.StreamResponse:
 
 SCAD_CACHE: Dict[str, Tuple[str, str]] = {}
 
+OPENSCAD_SCULPT_LIB = """// === Built-in Precision Sculpting Helpers ===
+module sym() { children(); mirror([1, 0, 0]) children(); }
+module ellip(r) { scale(r) sphere(r=1); }
+module loft_chain(pts) {
+    // pts: list of [x, y, z, rx, ry, rz] control stations
+    for (i = [0 : len(pts) - 2]) {
+        p0 = pts[i]; p1 = pts[i + 1];
+        hull() {
+            translate([p0[0], p0[1], p0[2]]) scale([p0[3], p0[4], p0[5]]) sphere(r=1);
+            translate([p1[0], p1[1], p1[2]]) scale([p1[3], p1[4], p1[5]]) sphere(r=1);
+        }
+    }
+}
+module bezier_loft(p0, p1, p2, r0, r1, r2, steps=12) {
+    // Smooth quadratic Bezier 3D organic loft (necks, tails, bent limbs, floppy ears, curved hulls)
+    for (i = [0 : steps - 1]) {
+        t0 = i / steps; t1 = (i + 1) / steps;
+        q0 = (1-t0)*(1-t0)*p0 + 2*(1-t0)*t0*p1 + t0*t0*p2;
+        q1 = (1-t1)*(1-t1)*p0 + 2*(1-t1)*t1*p1 + t1*t1*p2;
+        rad0 = (1-t0)*(1-t0)*r0 + 2*(1-t0)*t0*r1 + t0*t0*r2;
+        rad1 = (1-t1)*(1-t1)*r0 + 2*(1-t1)*t1*r1 + t1*t1*r2;
+        hull() {
+            translate(q0) scale(rad0) sphere(r=1);
+            translate(q1) scale(rad1) sphere(r=1);
+        }
+    }
+}
+"""
+
 OPENSCAD_SYSTEM_PROMPT = """You are an elite Pixar/Stark Industries 3D CAD Sculptor and OpenSCAD Master Engineer.
-Your job is to write HIGH-PRECISION, COMPLEX, SCULPTURAL, 100% 3D-PRINTABLE OpenSCAD (.scad) code that looks genuinely impressive, exact, and recognizable from EVERY 360-degree angle — NEVER crude blobs or misaligned cylinders.
+Your job is to write ULTRA-COMPLEX, HIGH-PRECISION, SCULPTURAL, 100% 3D-PRINTABLE OpenSCAD (.scad) code that looks genuinely breathtaking, exact, and unmistakably recognizable from EVERY 360-degree angle — NEVER crude blobs, raw cylinders, or misaligned spheres.
 
 STRICT ENGINEERING & ARTISTIC STANDARDS:
 1. Output ONLY pure, valid, self-contained OpenSCAD code — NO markdown fences, NO explanations, NO external `use <...>` or `include <...>` libraries.
-2. Start with `$fn = 64;` and a clean parametric section of exact dimensions in millimeters (target overall height/length ~80–120 mm).
-3. EXACT COORDINATE SYSTEM & JOINT ANCHORING (CRITICAL):
-   - Use Z = UP, +Y = FORWARD (face/nose/front), X = LEFT/RIGHT (symmetric across X = 0).
-   - Define explicit shared anchor variables (`base_z`, `chest_pos`, `neck_base`, `head_pos`, `snout_pos`, `hip_pos`, `shoulder_pos`, etc.) so EVERY sub-module attaches cleanly to its parent joint with deliberate overlap—ZERO floating or backwards parts!
-4. USE ADVANCED, COMPLEX OPENSCAD GEOMETRY (NOT raw primitive blobs!):
-   - **Multi-station organic spline lofting:** Write a reusable helper module `module loft_chain(pts)` (chaining `hull()` across 6–14 ordered `[x, y, z, rx, ry, rz]` control stations) to sculpt smooth, anatomically accurate torsos, arched necks, curved tails, bent legs with thighs/knees/ankles, contoured fuselages, and aerodynamic hulls!
-   - **Custom 2D profiles + `linear_extrude` / `rotate_extrude`:** Use `polygon()` with `offset(r=...)` fillets for sleek wings, sculpted ears, fins, armor plates, visors, collars, and mechanical brackets.
-   - **Boolean `difference()` precision carving:** Carve recessed eye sockets (then place distinct glossy eyeballs + pupils inside!), mouth/smile creases, nostrils, panel seam grooves, air intakes, vents, and screw recesses.
-   - **Fine secondary details:** Add distinct toes/paw pads, eyebrows, nose button, collar + dangling ID tag, ear folds, thrusters, cockpit framing, armor bevels, or surface ribbing appropriate to the subject.
-   - **Perfect symmetry:** Use `module sym() { children(); mirror([1, 0, 0]) children(); }` for all left/right features.
-   - **3D-Print Ready:** Ensure the entire model is ONE watertight manifold solid and cleanly sliced flat at `Z = 0` (`difference() { model(); translate([-200,-200,-200]) cube([400,400,200]); }`) so it sits flat on a 3D printer build plate.
-5. Aim for 150–260 lines of clean, modular, fast-rendering OpenSCAD (`module body()`, `module head()`, `module limbs()`, `module fine_details()`). Avoid slow nested `minkowski()` on high-$fn spheres (use `hull()` chains and `offset()` instead so WebAssembly OpenSCAD renders smoothly)."""
+2. Start with `$fn = 64;` and a clean parametric variable section in millimeters (overall height/length ~85–120 mm).
+3. ALWAYS include and actively use these high-precision sculpting helpers at the top of your file:
+   - `module sym() { children(); mirror([1, 0, 0]) children(); }`
+   - `module loft_chain(pts)` (chains `hull()` across 6–14 `[x,y,z,rx,ry,rz]` stations)
+   - `module bezier_loft(p0, p1, p2, r0, r1, r2, steps=14)` (smooth 14-segment quadratic Bezier 3D curved tubes/limbs/ears/tails/necks/wings/fuselages!)
+4. EXACT COORDINATE SYSTEM & JOINT ANCHORING (CRITICAL):
+   - Z = UP, +Y = FORWARD (face/nose/front), X = LEFT/RIGHT (symmetric across X = 0).
+   - Define explicit shared anchor variables (`chest_p`, `hip_p`, `neck_top`, `head_c`, `snout_c`, `ear_root`, `shoulder_p`, etc.) so EVERY sub-module attaches seamlessly into its parent joint with deliberate overlap—ZERO floating, backwards, or poking-out parts!
+5. COMPLEX GEOMETRY REQUIREMENTS (Aim for 180–280 lines of rich, modular CAD!):
+   - Use `bezier_loft()` and `loft_chain()` for ALL organic forms (sculpted chest/belly/haunches, arched neck, gracefully drooping curved ears, bent front & hind legs with thighs/knees/ankles, curled wagging tail, sleek swept fuselage, contoured helmet jawline).
+   - Use custom 2D `polygon()` profiles + `offset(r=...)` + `linear_extrude()` / `rotate_extrude()` for sharp wings, collars, armor plates, fins, visors, gears, and crests.
+   - Use `difference()` precision boolean carving for recessed eye sockets (then seat distinct smooth eyeballs + raised pupils/brows inside!), mouth/smile creases, nostrils, vents, panel seam lines, and a clean flat `Z = 0` print-bed base.
+   - Include rich secondary details (distinct sculpted toes/paws, collar with hanging ID tag, cheek puffs, eyebrows, nose bridge, cockpit frame, engine nozzles, armor bevels).
+   - Avoid slow nested `minkowski()` on high-$fn spheres (use `bezier_loft()`, `loft_chain()`, and `offset()` instead)."""
 
-OPENSCAD_REFINE_PROMPT = """You are a ruthless Senior 3D CAD Inspector & Sculptor reviewing an OpenSCAD script before 3D printing.
-Inspect the provided OpenSCAD code carefully for:
-1. **Coordinate & Orientation Bugs:** Verify +Y is front, Z is up, and EVERY limb, ear, snout, eye, wing, or detail connects accurately to its parent surface without poking out awkwardly, floating, or pointing the wrong way.
-2. **Silhouette & Proportions:** Make sure the silhouette is unmistakably recognizable, graceful, and well-proportioned (not blobby or clunky). Replace any awkward single primitives with smooth multi-station `hull()` lofts or `polygon()` extrusions.
-3. **Precision Fine Details:** Enhance facial features, creases, bevels, recessed sockets, seams, collar/tag, paws/toes, wings/thrusters, or mechanical greebles so it looks truly impressive and exact.
-4. **Syntax & Printability:** Verify 100% valid OpenSCAD syntax (no undefined variables, no division by zero, no unclosed braces, no `minkowski()` lag, valid `for` loops), flat Z = 0 base, and one connected watertight solid.
+OPENSCAD_REFINE_PROMPT = """You are a ruthless Senior 3D CAD Sculptor & Geometry Inspector auditing an OpenSCAD script before 3D printing.
+Audit EVERY line and fix ALL issues:
+1. **Coordinate & Orientation Precision:** Verify Z = UP, +Y = FORWARD, X = LEFT/RIGHT. Check every `translate()`, `rotate()`, and `bezier_loft()` control point so NO limb, ear, snout, eye, tail, or wing sticks out sideways, floats, or faces backwards.
+2. **Replace Crude Shapes with Complex Sculpted Forms:** Replace any awkward raw cylinder/sphere/box with smooth `bezier_loft()` curves, multi-station `loft_chain()` profiles, or custom `polygon()` + `offset()` extrusions.
+3. **Add High-Precision Secondary Details:** Enhance facial expression (carved eye sockets + inset eyes + brow ridges + sculpted nose/mouth), distinct paws/toes, collar + tag, ear creases, armor seams, vents, or mechanical bevels so the silhouette and close-up detail look genuinely awesome.
+4. **100% Valid Fast-Rendering OpenSCAD:** Ensure zero syntax errors, zero undefined variables, no slow nested `minkowski()`, one connected watertight manifold solid, and cleanly flattened at `Z = 0` for 3D printing.
 
-Output ONLY the improved, complete, self-contained OpenSCAD code (no markdown fences, no commentary)."""
+Output ONLY the complete, refined, self-contained OpenSCAD code (no markdown fences, no commentary)."""
 
 
 def encode_openscad_playground_url(scad_code: str, color: str = "#ffaa1d", show_editor: bool = False) -> str:
@@ -969,14 +1000,15 @@ def _generate_openscad_gemini_sync(prompt: str) -> Tuple[str, str]:
 
     client = genai.Client(api_key=key)
     user_prompt = (
-        f"Design a museum-grade, highly detailed, exact, 100% 3D-printable OpenSCAD model of: {prompt}\n"
-        "Take your time to plan exact millimeter coordinates, multi-station hull() lofts, custom 2D polygon() "
-        "extrusions, recessed boolean details, and clean joint attachments so every angle looks amazing."
+        f"Design an ultra-detailed, sculptural, exact, 100% 3D-printable OpenSCAD model of: {prompt}\n\n"
+        f"You may include and use these precision Bezier/loft sculpting helpers:\n{OPENSCAD_SCULPT_LIB}\n"
+        "Take your time to engineer exact millimeter proportions, smooth bezier_loft() and loft_chain() organic curves, "
+        "custom polygon() profiles, carved difference() details, and crisp secondary features."
     )
     last_exc = None
     for model_name in GEMINI_3D_MODELS:
         try:
-            # Pass 1: Deep architectural & sculptural CAD generation
+            # Pass 1: Deep architectural & sculptural CAD generation on Gemini 4 Hydrogen
             resp1 = client.models.generate_content(
                 model=model_name,
                 contents=user_prompt,
@@ -989,12 +1021,12 @@ def _generate_openscad_gemini_sync(prompt: str) -> Tuple[str, str]:
             if not (draft_code and "(" in draft_code and ";" in draft_code):
                 continue
 
-            # Pass 2: Spatial audit & high-precision detail refinement
+            # Pass 2: Deep spatial audit & ultra-precision refinement on Gemini 4 Hydrogen
             try:
                 refine_input = (
                     f"Target 3D object: {prompt}\n\n"
-                    f"Draft OpenSCAD code to audit, fix coordinates/orientations, replace any blobby primitives "
-                    f"with smooth multi-station hull() lofts & custom profiles, and enrich with fine details:\n\n"
+                    "Audit every single coordinate, joint connection, rotation, and silhouette. Replace any simplistic "
+                    "spheres/cylinders with smooth bezier_loft() / loft_chain() curves and enrich fine sculpted details:\n\n"
                     f"{draft_code}"
                 )
                 resp2 = client.models.generate_content(
@@ -1007,7 +1039,7 @@ def _generate_openscad_gemini_sync(prompt: str) -> Tuple[str, str]:
                 )
                 refined_code = _clean_scad_code(getattr(resp2, "text", None) or "")
                 if refined_code and "(" in refined_code and ";" in refined_code and len(refined_code) >= len(draft_code) * 0.65:
-                    return refined_code, f"gemini:{model_name} (2-pass)"
+                    return refined_code, f"gemini:{model_name} (ultra-2pass)"
             except Exception:
                 pass
 
