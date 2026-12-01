@@ -40,7 +40,7 @@ PORT = int(os.environ.get("COMPANION_PORT", "8780"))
 
 GEMINI_KEY_FILE = Path.home() / ".config" / "smartglasses" / "gemini_api_key"
 GEMINI_MODELS = ("gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-3.8-flash", "gemini-4-hydrogen")
-GEMINI_3D_MODELS = ("gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-3.8-flash", "gemini-4-hydrogen")
+GEMINI_3D_MODELS = ("gemini-4-hydrogen", "gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite")
 OLLAMA_URL = "http://127.0.0.1:11434/api/chat"
 OLLAMA_MODELS = ("llama3.2:3b", "gemma3:4b", "gemma4:26b")
 OLLAMA_3D_MODELS = ("gemma4:26b", "gemma3:4b", "llama3.2:3b")
@@ -886,19 +886,32 @@ async def handle_generate_model(request: web.Request) -> web.StreamResponse:
 
 SCAD_CACHE: Dict[str, Tuple[str, str]] = {}
 
-OPENSCAD_SYSTEM_PROMPT = """You are a master OpenSCAD 3D CAD engineer designing high-detail, 100% 3D-PRINTABLE models in OpenSCAD (.scad).
+OPENSCAD_SYSTEM_PROMPT = """You are an elite Pixar/Stark Industries 3D CAD Sculptor and OpenSCAD Master Engineer.
+Your job is to write HIGH-PRECISION, COMPLEX, SCULPTURAL, 100% 3D-PRINTABLE OpenSCAD (.scad) code that looks genuinely impressive, exact, and recognizable from EVERY 360-degree angle — NEVER crude blobs or misaligned cylinders.
 
-RULES:
-1. Output ONLY valid, self-contained OpenSCAD code — NO markdown fences, NO explanations, NO external library `use <...>` or `include <...>` statements.
-2. Start with `$fn = 48;` for smooth curved surfaces and define clean parametric variables at the top (so the OpenSCAD Customizer works!).
-3. Use real-world millimeter dimensions (typically 50mm to 120mm) and orient the model flat on the Z = 0 print bed so it is ready to 3D print.
-4. Make the geometry genuinely detailed, smooth, and recognizable:
-   - Use `hull()` between spheres/cylinders for smooth organic limbs, fuselages, helmets, necks, snouts, and ergonomic curves.
-   - Use `difference()` for cutouts, eyes, visors, vents, screw holes, hollow interiors, and recessed details.
-   - Use `rotate_extrude()` and `linear_extrude()` for sleek profiles, rings, wings, blades, and beveled parts.
-   - Use `mirror([1, 0, 0])` for perfect left/right symmetry.
-   - Ensure ALL parts physically overlap/connect into ONE single manifold solid (no floating disconnected pieces).
-5. Keep code fast to render in WebAssembly OpenSCAD (avoid heavy nested `minkowski()` on high-$fn spheres; prefer `hull()` and clean CSG)."""
+STRICT ENGINEERING & ARTISTIC STANDARDS:
+1. Output ONLY pure, valid, self-contained OpenSCAD code — NO markdown fences, NO explanations, NO external `use <...>` or `include <...>` libraries.
+2. Start with `$fn = 64;` and a clean parametric section of exact dimensions in millimeters (target overall height/length ~80–120 mm).
+3. EXACT COORDINATE SYSTEM & JOINT ANCHORING (CRITICAL):
+   - Use Z = UP, +Y = FORWARD (face/nose/front), X = LEFT/RIGHT (symmetric across X = 0).
+   - Define explicit shared anchor variables (`base_z`, `chest_pos`, `neck_base`, `head_pos`, `snout_pos`, `hip_pos`, `shoulder_pos`, etc.) so EVERY sub-module attaches cleanly to its parent joint with deliberate overlap—ZERO floating or backwards parts!
+4. USE ADVANCED, COMPLEX OPENSCAD GEOMETRY (NOT raw primitive blobs!):
+   - **Multi-station organic spline lofting:** Write a reusable helper module `module loft_chain(pts)` (chaining `hull()` across 6–14 ordered `[x, y, z, rx, ry, rz]` control stations) to sculpt smooth, anatomically accurate torsos, arched necks, curved tails, bent legs with thighs/knees/ankles, contoured fuselages, and aerodynamic hulls!
+   - **Custom 2D profiles + `linear_extrude` / `rotate_extrude`:** Use `polygon()` with `offset(r=...)` fillets for sleek wings, sculpted ears, fins, armor plates, visors, collars, and mechanical brackets.
+   - **Boolean `difference()` precision carving:** Carve recessed eye sockets (then place distinct glossy eyeballs + pupils inside!), mouth/smile creases, nostrils, panel seam grooves, air intakes, vents, and screw recesses.
+   - **Fine secondary details:** Add distinct toes/paw pads, eyebrows, nose button, collar + dangling ID tag, ear folds, thrusters, cockpit framing, armor bevels, or surface ribbing appropriate to the subject.
+   - **Perfect symmetry:** Use `module sym() { children(); mirror([1, 0, 0]) children(); }` for all left/right features.
+   - **3D-Print Ready:** Ensure the entire model is ONE watertight manifold solid and cleanly sliced flat at `Z = 0` (`difference() { model(); translate([-200,-200,-200]) cube([400,400,200]); }`) so it sits flat on a 3D printer build plate.
+5. Aim for 150–260 lines of clean, modular, fast-rendering OpenSCAD (`module body()`, `module head()`, `module limbs()`, `module fine_details()`). Avoid slow nested `minkowski()` on high-$fn spheres (use `hull()` chains and `offset()` instead so WebAssembly OpenSCAD renders smoothly)."""
+
+OPENSCAD_REFINE_PROMPT = """You are a ruthless Senior 3D CAD Inspector & Sculptor reviewing an OpenSCAD script before 3D printing.
+Inspect the provided OpenSCAD code carefully for:
+1. **Coordinate & Orientation Bugs:** Verify +Y is front, Z is up, and EVERY limb, ear, snout, eye, wing, or detail connects accurately to its parent surface without poking out awkwardly, floating, or pointing the wrong way.
+2. **Silhouette & Proportions:** Make sure the silhouette is unmistakably recognizable, graceful, and well-proportioned (not blobby or clunky). Replace any awkward single primitives with smooth multi-station `hull()` lofts or `polygon()` extrusions.
+3. **Precision Fine Details:** Enhance facial features, creases, bevels, recessed sockets, seams, collar/tag, paws/toes, wings/thrusters, or mechanical greebles so it looks truly impressive and exact.
+4. **Syntax & Printability:** Verify 100% valid OpenSCAD syntax (no undefined variables, no division by zero, no unclosed braces, no `minkowski()` lag, valid `for` loops), flat Z = 0 base, and one connected watertight solid.
+
+Output ONLY the improved, complete, self-contained OpenSCAD code (no markdown fences, no commentary)."""
 
 
 def encode_openscad_playground_url(scad_code: str, color: str = "#ffaa1d", show_editor: bool = False) -> str:
@@ -955,11 +968,16 @@ def _generate_openscad_gemini_sync(prompt: str) -> Tuple[str, str]:
     from google.genai import types
 
     client = genai.Client(api_key=key)
-    user_prompt = f"Write complete, detailed, 3D-printable OpenSCAD code for: {prompt}"
+    user_prompt = (
+        f"Design a museum-grade, highly detailed, exact, 100% 3D-printable OpenSCAD model of: {prompt}\n"
+        "Take your time to plan exact millimeter coordinates, multi-station hull() lofts, custom 2D polygon() "
+        "extrusions, recessed boolean details, and clean joint attachments so every angle looks amazing."
+    )
     last_exc = None
     for model_name in GEMINI_3D_MODELS:
         try:
-            resp = client.models.generate_content(
+            # Pass 1: Deep architectural & sculptural CAD generation
+            resp1 = client.models.generate_content(
                 model=model_name,
                 contents=user_prompt,
                 config=types.GenerateContentConfig(
@@ -967,10 +985,33 @@ def _generate_openscad_gemini_sync(prompt: str) -> Tuple[str, str]:
                     temperature=0.35,
                 ),
             )
-            ans = (getattr(resp, "text", None) or "").strip()
-            code = _clean_scad_code(ans)
-            if code and ("(" in code and ";" in code):
-                return code, f"gemini:{model_name}"
+            draft_code = _clean_scad_code(getattr(resp1, "text", None) or "")
+            if not (draft_code and "(" in draft_code and ";" in draft_code):
+                continue
+
+            # Pass 2: Spatial audit & high-precision detail refinement
+            try:
+                refine_input = (
+                    f"Target 3D object: {prompt}\n\n"
+                    f"Draft OpenSCAD code to audit, fix coordinates/orientations, replace any blobby primitives "
+                    f"with smooth multi-station hull() lofts & custom profiles, and enrich with fine details:\n\n"
+                    f"{draft_code}"
+                )
+                resp2 = client.models.generate_content(
+                    model=model_name,
+                    contents=refine_input,
+                    config=types.GenerateContentConfig(
+                        system_instruction=OPENSCAD_REFINE_PROMPT,
+                        temperature=0.25,
+                    ),
+                )
+                refined_code = _clean_scad_code(getattr(resp2, "text", None) or "")
+                if refined_code and "(" in refined_code and ";" in refined_code and len(refined_code) >= len(draft_code) * 0.65:
+                    return refined_code, f"gemini:{model_name} (2-pass)"
+            except Exception:
+                pass
+
+            return draft_code, f"gemini:{model_name}"
         except Exception as e:
             last_exc = e
             continue

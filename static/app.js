@@ -546,11 +546,18 @@ async function generateHoloModel(prompt) {
   isBuildingModel = true;
   isThinking = true;
   updateStatusDot('thinking');
-  setEmotion('coding SCAD');
-  document.getElementById('tele-state').textContent = 'GEMINI OPENSCAD · GENERATING 3D CAD CODE';
-  document.getElementById('tele-shards').textContent = `CODING: ${cleanPrompt.toUpperCase().slice(0, 26)}`;
-  document.getElementById('latency-pill').textContent = 'Writing OpenSCAD...';
-  appendMessage('user', `🧊 Build OpenSCAD 3D Model: ${cleanPrompt}`);
+  setEmotion('deep CAD');
+  document.getElementById('tele-state').textContent = 'GEMINI 4 HYDROGEN · 2-PASS PRECISION CAD';
+  document.getElementById('tele-shards').textContent = `SCULPTING: ${cleanPrompt.toUpperCase().slice(0, 26)}`;
+  document.getElementById('latency-pill').textContent = 'Pass 1/2 (0s)...';
+  appendMessage('user', `🧊 Build High-Precision OpenSCAD 3D Model: ${cleanPrompt}`);
+
+  const buildStart = Date.now();
+  const buildTimer = setInterval(() => {
+    const sec = Math.floor((Date.now() - buildStart) / 1000);
+    const phase = sec < 28 ? 'Pass 1/2: Sculpting' : 'Pass 2/2: Refining';
+    document.getElementById('latency-pill').textContent = `${phase} (${sec}s)...`;
+  }, 1000);
 
   try {
     const res = await fetch('/api/generate_openscad', {
@@ -615,6 +622,7 @@ async function generateHoloModel(prompt) {
     updateStatusDot('idle');
     document.getElementById('latency-pill').textContent = 'Error';
   } finally {
+    clearInterval(buildTimer);
     isBuildingModel = false;
     isThinking = false;
   }
