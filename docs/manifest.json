@@ -1,0 +1,17 @@
+{
+  "name": "J.A.R.V.I.S. Hologram Studio & 3D Model Forge",
+  "short_name": "J.A.R.V.I.S.",
+  "description": "Age of Ultron 3D Hologram AI Companion & Gemini OpenSCAD 3D Model Forge",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#04050a",
+  "theme_color": "#ffaa1d",
+  "icons": [
+    {
+      "src": "./companion_icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

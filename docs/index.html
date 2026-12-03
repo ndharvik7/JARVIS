@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>J.A.R.V.I.S. Hologram Studio — 3D Model Forge</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./companion_icon.svg" />
+  <meta name="theme-color" content="#ffaa1d" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="stylesheet" href="./styles.css?v=8" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three.module.min.js",
+        "three/addons/": "./vendor/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="aura-glow"></div>
+  <div class="holo-scanlines"></div>
+
+  <!-- Stark-style Hologram Telemetry HUD (Left Bottom) -->
+  <div class="holo-telemetry">
+    <div class="tele-row"><span class="tele-k">MATRIX</span><span id="tele-matrix" class="tele-v">J.A.R.V.I.S. // NEURAL-CORE</span></div>
+    <div class="tele-row"><span class="tele-k">STATE</span><span id="tele-state" class="tele-v">STANDBY · HOLOGRAM LOCKED</span></div>
+    <div class="tele-row"><span class="tele-k">OBJECT</span><span id="tele-shards" class="tele-v">250 FLOATING SHARDS · 60 FPS</span></div>
+    <div class="tele-hint">Drag to orbit 360° · Scroll to zoom · Right-drag to pan</div>
+  </div>
+
+  <div id="stage-wrap">
+    <canvas id="avatar-canvas"></canvas>
+  </div>
+
+  <!-- Embedded OpenSCAD Playground Holographic Viewport -->
+  <div id="openscad-stage" class="openscad-stage hidden">
+    <div class="openscad-header">
+      <span id="openscad-title" class="openscad-title">OPENSCAD HOLOGRAM PREVIEW</span>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <button id="btn-scad-editor" class="hud-btn cam-btn">📝 Show Code</button>
+        <a id="btn-scad-download" class="hud-btn cam-btn" href="#" download="model.scad" style="text-decoration:none;">📄 .SCAD</a>
+        <a id="btn-scad-open" class="hud-btn cam-btn active" href="#" target="_blank" rel="noopener" style="text-decoration:none;">🔗 OpenSCAD / STL</a>
+        <button id="btn-scad-close" class="hud-btn cam-btn" title="Close 3D preview" style="background:rgba(239,68,68,0.28);border-color:rgba(248,113,113,0.55);color:#fff;font-weight:800;padding:6px 11px;">✕</button>
+      </div>
+    </div>
+    <iframe id="openscad-frame" class="openscad-frame" title="OpenSCAD 3D Preview" allow="clipboard-read; clipboard-write"></iframe>
+  </div>
+
+  <!-- Top Floating HUD -->
+  <header class="top-bar">
+    <div class="brand-pill">
+      <div id="status-dot" class="status-dot"></div>
+      <span id="active-name" class="companion-title">J.A.R.V.I.S.</span>
+      <span id="emotion-pill" class="emotion-tag">online</span>
+    </div>
+
+    <div class="hud-group">
+      <button id="btn-forge" class="hud-btn primary" title="Use Gemini to sculpt a high-precision 3D-printable model">🧊 Build 3D Model</button>
+      <a id="btn-download-stl" class="hud-btn active hidden" href="#" download="model.stl" style="text-decoration:none;">⬇️ Download .STL</a>
+      <button id="btn-print-view" class="hud-btn hidden">🖨️ Print View</button>
+      <button id="btn-return-holo" class="hud-btn hidden" title="Return to floating J.A.R.V.I.S. hologram">✦ Shards</button>
+      <button id="btn-spin" class="hud-btn hidden">🔄 Spin</button>
+      <button id="btn-picker" class="hud-btn" title="Switch Holographic AI Matrix">✦ Holograms</button>
+      <button id="btn-gemini-key" class="hud-btn" title="Link your free Gemini API key">🔑 Gemini Key</button>
+      <button id="btn-engine" class="hud-btn" title="Switch between Gemini and Local Ollama">⚡ Gemini</button>
+      <button id="btn-voice" class="hud-btn active" title="Toggle spoken voice">🔊 Voice</button>
+    </div>
+  </header>
+
+  <!-- Left Quick Hologram Switcher Rail -->
+  <aside id="avatar-rail" class="avatar-rail" aria-label="Quick Hologram Switcher"></aside>
+
+  <!-- Live Holographic Subtitle -->
+  <div id="subtitle-bar">
+    <div id="subtitle-text"></div>
+  </div>
+
+  <!-- Right Floating Chat Panel -->
+  <section class="chat-panel">
+    <div class="chat-header">
+      <div class="chat-header-info">
+        <h2 id="chat-companion-name">J.A.R.V.I.S.</h2>
+        <p id="chat-companion-role">Age of Ultron Neural Matrix</p>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <span id="latency-pill" class="latency-pill">Ready</span>
+        <button id="btn-clear" class="hud-btn cam-btn" title="Clear conversation">↺</button>
+      </div>
+    </div>
+
+    <div id="chat-messages" class="chat-messages"></div>
+
+    <div class="quick-chips">
+      <button class="chip forge-chip" data-model="Cute sitting puppy dog with floppy ears and wagging tail">🐶 Cute Dog</button>
+      <button class="chip forge-chip" data-model="Iron Man Mark 85 helmet with sculpted faceplate and jaw">🧊 Iron Man Helmet</button>
+      <button class="chip forge-chip" data-model="Sleek futuristic stealth fighter jet with swept wings">✈️ Stealth Jet</button>
+      <button class="chip forge-chip" data-model="Cute stylized dragon sitting with folded wings and curled tail">🐉 Cute Dragon</button>
+      <button class="chip" data-prompt="Run a quick systems check, Jarvis style.">⚡ Systems Check</button>
+    </div>
+
+    <div class="chat-input-bar">
+      <button id="btn-mic" class="icon-btn" title="Click to talk">🎙️</button>
+      <input id="chat-input" type="text" placeholder="Say 'make a 3D model of ...' or chat..." autocomplete="off" />
+      <button id="btn-send" class="icon-btn send-btn" title="Send message">➤</button>
+    </div>
+  </section>
+
+  <!-- 3D Model Forge Modal -->
+  <div id="forge-modal" class="modal-backdrop hidden">
+    <div class="picker-card" style="width:min(620px,94vw);">
+      <div class="picker-top">
+        <div>
+          <h1>Gemini 3D Hologram Forge</h1>
+          <p>Describe any object — Gemini 4 Hydrogen builds high-precision 3D-printable OpenSCAD geometry with live 360° preview &amp; STL export.</p>
+        </div>
+        <button id="btn-close-forge" class="hud-btn">✕ Close</button>
+      </div>
+
+      <div style="display:flex;gap:10px;margin-bottom:16px;">
+        <input id="forge-input" type="text" placeholder="e.g. Futuristic cyberpunk sports car, Starfighter, Cute sitting dog..."
+               style="flex:1;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.16);border-radius:14px;padding:13px 16px;color:#fff;font-size:14.5px;outline:none;" />
+        <button id="btn-start-forge" class="hud-btn primary" style="padding:12px 20px;font-size:14px;">🧊 Build Live</button>
+      </div>
+
+      <div style="display:flex;flex-wrap:wrap;gap:8px;">
+        <button class="chip forge-preset" data-model="Cute sitting puppy dog with floppy ears and wagging tail">Cute Puppy Dog</button>
+        <button class="chip forge-preset" data-model="Iron Man Mark 85 helmet with sculpted faceplate and jaw">Iron Man Helmet</button>
+        <button class="chip forge-preset" data-model="Tony Stark Arc Reactor with glowing coils">Arc Reactor</button>
+        <button class="chip forge-preset" data-model="Futuristic supersonic stealth fighter jet">Stealth Fighter Jet</button>
+        <button class="chip forge-preset" data-model="Cyberpunk supercar with glowing wheels and spoiler">Cyberpunk Supercar</button>
+        <button class="chip forge-preset" data-model="Robotic quadruped dog with sensor head">Robot Dog</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Gemini API Key Modal -->
+  <div id="key-modal" class="modal-backdrop hidden">
+    <div class="picker-card" style="width:min(520px,92vw);">
+      <div class="picker-top">
+        <div>
+          <h1>Link Free Gemini API Key</h1>
+          <p>Get a free key at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--accent2);">aistudio.google.com/apikey</a>. Stored only in your browser/device.</p>
+        </div>
+        <button id="btn-close-key" class="hud-btn">✕ Close</button>
+      </div>
+      <div style="display:flex;gap:10px;">
+        <input id="gemini-key-input" type="password" placeholder="Paste your AIza... Gemini API key"
+               style="flex:1;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.16);border-radius:14px;padding:12px 14px;color:#fff;font-size:14px;outline:none;" />
+        <button id="btn-save-key" class="hud-btn primary" style="padding:12px 18px;">Save Key</button>
+      </div>
+      <p id="key-status" style="font-size:12px;color:var(--muted);margin-top:10px;"></p>
+    </div>
+  </div>
+
+  <!-- Hologram Picker Modal -->
+  <div id="picker-modal" class="modal-backdrop">
+    <div class="picker-card">
+      <div class="picker-top">
+        <div>
+          <h1>Select Holographic AI Matrix</h1>
+          <p>Real-time floating shard hologram, Gemini 4 Hydrogen OpenSCAD 3D Model Forge, Stark HUD gyro rings &amp; voice physics.</p>
+        </div>
+        <button id="btn-close-picker" class="hud-btn">✕ Close</button>
+      </div>
+
+      <div id="avatar-grid" class="avatar-grid"></div>
+    </div>
+  </div>
+
+  <script type="module" src="./app.js?v=8"></script>
+</body>
+</html>

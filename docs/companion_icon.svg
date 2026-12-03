@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="50%" r="65%">
+      <stop offset="0%" stop-color="#3a2305"/>
+      <stop offset="60%" stop-color="#140c03"/>
+      <stop offset="100%" stop-color="#05060a"/>
+    </radialGradient>
+    <radialGradient id="core" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fff6cc"/>
+      <stop offset="45%" stop-color="#ffaa1d"/>
+      <stop offset="100%" stop-color="#ff5e00" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="url(#bg)"/>
+  <circle cx="64" cy="64" r="46" fill="none" stroke="#ffaa1d" stroke-width="2.5" stroke-dasharray="22 10" opacity="0.85"/>
+  <circle cx="64" cy="64" r="35" fill="none" stroke="#ffe066" stroke-width="2" stroke-dasharray="12 8" opacity="0.7"/>
+  <circle cx="64" cy="64" r="24" fill="none" stroke="#ff8800" stroke-width="1.8" stroke-dasharray="6 5" opacity="0.85"/>
+  <circle cx="64" cy="64" r="22" fill="url(#core)"/>
+  <circle cx="64" cy="64" r="7" fill="#fff9e6"/>
+  <polygon points="64,12 68,20 60,20" fill="#ffe066"/>
+  <polygon points="64,116 68,108 60,108" fill="#ffe066"/>
+  <polygon points="12,64 20,60 20,68" fill="#ffaa1d"/>
+  <polygon points="116,64 108,60 108,68" fill="#ffaa1d"/>
+</svg>
